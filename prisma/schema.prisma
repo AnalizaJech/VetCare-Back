@@ -1,0 +1,154 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum rol_usuario {
+  CLIENTE
+  VETERINARIO
+  ADMIN
+}
+
+enum estado_cita {
+  PENDIENTE
+  CONFIRMADA
+  CANCELADA
+  ATENDIDA
+  NO_ATENDIDA
+}
+
+enum estado_pago {
+  PENDIENTE
+  VALIDADO
+  RECHAZADO
+}
+
+enum banco_enum {
+  BCP
+  YAPE
+  PLIN
+  BBVA
+  INTERBANK
+}
+
+model usuarios {
+  id             String   @id @default(uuid()) @db.Uuid
+  nombres        String   @db.VarChar(100)
+  apellidos      String   @db.VarChar(100)
+  correo         String   @unique @db.VarChar(150)
+  telefono       String   @unique @db.VarChar(20)
+  username       String   @unique @db.VarChar(50)
+  password       String   @db.VarChar(255)
+  rol            rol_usuario @default(CLIENTE)
+  creado_en      DateTime @default(now())
+  actualizado_en DateTime @default(now())
+
+  mascotas       mascotas[]
+  notificaciones notificaciones[]
+  veterinario    veterinarios?
+  citas          citas[]  @relation("CitasVeterinario")
+  observaciones  observaciones_clinicas[] @relation("ObsVeterinario")
+}
+
+model especies {
+  id      String  @id @default(uuid()) @db.Uuid
+  nombre  String  @unique @db.VarChar(100)
+  razas   razas[]
+  mascotas mascotas[]
+}
+
+model razas {
+  id         String   @id @default(uuid()) @db.Uuid
+  nombre     String   @db.VarChar(100)
+  especie_id String   @db.Uuid
+  especie    especies @relation(fields: [especie_id], references: [id], onDelete: Cascade)
+
+  mascotas   mascotas[]
+
+  @@unique([nombre, especie_id])
+}
+
+model mascotas {
+  id               String   @id @default(uuid()) @db.Uuid
+  nombre           String   @db.VarChar(100)
+  fecha_nacimiento DateTime?
+  especie_id       String?  @db.Uuid
+  especie          especies? @relation(fields: [especie_id], references: [id])
+  raza_id          String?  @db.Uuid
+  raza             razas?   @relation(fields: [raza_id], references: [id])
+  usuario_id       String   @db.Uuid
+  usuario          usuarios @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+  creado_en        DateTime @default(now())
+
+  citas            citas[]
+}
+
+model veterinarios {
+  id           String   @id @db.Uuid
+  usuario_id   String   @unique @db.Uuid
+  especialidad String?  @db.VarChar(100)
+  usuario      usuarios @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+}
+
+model citas {
+  id            String   @id @default(uuid()) @db.Uuid
+  mascota_id    String   @db.Uuid
+  mascota       mascotas @relation(fields: [mascota_id], references: [id], onDelete: Cascade)
+  veterinario_id String?  @db.Uuid
+  veterinario   usuarios? @relation("CitasVeterinario", fields: [veterinario_id], references: [id])
+  fecha         DateTime @db.Date
+  hora          DateTime @db.Time
+  estado        estado_cita @default(PENDIENTE)
+  creado_en     DateTime @default(now())
+  actualizado_en DateTime @default(now())
+
+  pago          pagos?
+  observacion   observaciones_clinicas?
+}
+
+model pagos {
+  id         String   @id @default(uuid()) @db.Uuid
+  cita_id    String   @unique @db.Uuid
+  cita       citas    @relation(fields: [cita_id], references: [id], onDelete: Cascade)
+  imagen_voucher String
+  banco      banco_enum
+  estado     estado_pago @default(PENDIENTE)
+  creado_en  DateTime @default(now())
+  actualizado_en DateTime @default(now())
+}
+
+model observaciones_clinicas {
+  id            String   @id @default(uuid()) @db.Uuid
+  cita_id       String   @unique @db.Uuid
+  cita          citas    @relation(fields: [cita_id], references: [id], onDelete: Cascade)
+  veterinario_id String?  @db.Uuid
+  veterinario   usuarios? @relation("ObsVeterinario", fields: [veterinario_id], references: [id])
+  descripcion   String
+  creado_en     DateTime @default(now())
+}
+
+model notificaciones {
+  id         String   @id @default(uuid()) @db.Uuid
+  usuario_id String   @db.Uuid
+  usuario    usuarios @relation(fields: [usuario_id], references: [id], onDelete: Cascade)
+  mensaje    String
+  leido      Boolean  @default(false)
+  creado_en  DateTime @default(now())
+}
+
+model configuracion_sistema {
+  id    String @id @default(uuid()) @db.Uuid
+  campo String @unique @db.VarChar(100)
+  valor String
+}
